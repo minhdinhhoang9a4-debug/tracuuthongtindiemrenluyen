@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tra cứu điểm rèn luyện hoạt động cấp trường</title>
+
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:Arial, Helvetica, sans-serif;}
+
+body{
+  background:linear-gradient(135deg,#0f172a,#1e40af);
+  min-height:100vh;
+  padding:30px 16px;
+}
+
+.container{max-width:1100px;margin:auto;}
+
+.card{
+  background:#fff;
+  border-radius:20px;
+  padding:35px;
+  box-shadow:0 10px 30px rgba(0,0,0,0.2);
+}
+
+.logo{text-align:center;margin-bottom:15px;}
+.logo img{width:150px;}
+
+h1{text-align:center;color:#1e40af;margin-bottom:10px;font-size:26px;line-height:1.35;}
+
+.subtitle{text-align:center;color:#64748b;margin-bottom:30px;}
+
+.search-box{display:flex;gap:10px;margin-bottom:25px;max-width:650px;margin-left:auto;margin-right:auto;}
+
+.search-box input{
+  flex:1;padding:14px;border:2px solid #cbd5e1;border-radius:12px;font-size:16px;
+}
+.search-box input:focus{outline:none;border-color:#2563eb;}
+
+button{
+  padding:14px 25px;border:none;border-radius:12px;background:#2563eb;
+  color:#fff;font-size:16px;cursor:pointer;transition:0.2s;
+}
+button:hover{background:#1d4ed8;}
+button:disabled{background:#94a3b8;cursor:not-allowed;}
+
+.empty,.loading,.error{text-align:center;padding:30px;line-height:1.6;}
+.empty{color:#64748b;}
+.loading{color:#2563eb;font-weight:bold;}
+.error{color:#b91c1c;background:#fef2f2;border-radius:12px;}
+
+/* Thông tin sinh viên */
+.student-info{
+  display:grid;grid-template-columns:repeat(3,1fr);gap:12px;
+  background:#eff6ff;border-left:5px solid #2563eb;
+  padding:16px 20px;border-radius:10px;margin-bottom:18px;
+}
+.student-info .label{font-size:13px;color:#64748b;margin-bottom:4px;}
+.student-info .value{font-size:17px;font-weight:bold;color:#1e3a8a;}
+
+/* Bảng kết quả */
+.table-wrapper{overflow-x:auto;}
+
+.result-table{width:100%;border-collapse:collapse;font-size:14px;}
+
+.result-table th{
+  background:#2563eb;color:#fff;padding:12px 10px;text-align:center;
+  border:1px solid #1d4ed8;
+}
+
+.result-table td{
+  border:1px solid #dbeafe;padding:10px;vertical-align:top;color:#1e293b;
+  line-height:1.5;
+}
+
+.result-table td.c{text-align:center;vertical-align:middle;}
+.result-table td.nd{white-space:pre-line;}
+
+.row-section td{background:#dbeafe;font-weight:bold;color:#1e3a8a;}
+.row-group td{background:#f8fafc;font-weight:bold;}
+.row-note td{font-style:italic;color:#475569;background:#fff;}
+.row-total td{background:#dcfce7;font-weight:bold;color:#166534;font-size:16px;}
+
+.score{font-weight:bold;font-size:15px;}
+.score.zero{color:#94a3b8;font-weight:normal;}
+.score.over{color:#dc2626;}
+.raw-note{display:block;font-size:12px;color:#dc2626;font-weight:normal;margin-top:2px;}
+
+.btn-detail{padding:7px 12px;font-size:13px;border-radius:8px;white-space:nowrap;}
+
+.legend{margin-top:12px;font-size:13px;color:#475569;line-height:1.6;}
+.legend .red{color:#dc2626;font-weight:bold;}
+
+.unmatched{
+  margin-top:16px;padding:14px 18px;background:#fffbeb;border-left:5px solid #f59e0b;
+  border-radius:10px;font-size:14px;color:#78350f;line-height:1.6;
+}
+
+.footer{text-align:center;margin-top:25px;color:#94a3b8;font-size:13px;}
+
+/* Popup chi tiết */
+.modal{
+  position:fixed;inset:0;background:rgba(15,23,42,0.55);
+  display:none;align-items:center;justify-content:center;padding:16px;z-index:100;
+}
+.modal.show{display:flex;}
+.modal-box{
+  background:#fff;border-radius:16px;width:100%;max-width:720px;max-height:85vh;
+  display:flex;flex-direction:column;box-shadow:0 20px 50px rgba(0,0,0,0.3);
+}
+.modal-head{
+  display:flex;justify-content:space-between;align-items:flex-start;gap:12px;
+  padding:18px 22px;border-bottom:1px solid #e2e8f0;
+}
+.modal-head h3{color:#1e3a8a;font-size:18px;}
+.modal-head .sub{color:#64748b;font-size:13px;margin-top:4px;}
+.modal-close{background:#e2e8f0;color:#334155;padding:6px 12px;font-size:18px;border-radius:8px;}
+.modal-close:hover{background:#cbd5e1;}
+.modal-body{padding:18px 22px;overflow:auto;}
+.modal-body .hd{display:block;font-size:12px;color:#64748b;margin-top:3px;}
+.modal-sum{margin-top:12px;text-align:right;font-weight:bold;color:#1e3a8a;line-height:1.6;}
+
+@media(max-width:700px){
+  .card{padding:22px 16px;}
+  h1{font-size:20px;}
+  .search-box{flex-direction:column;}
+  button{width:100%;}
+  .btn-detail,.modal-close{width:auto;}
+  .student-info{grid-template-columns:1fr;}
+}
+</style>
+</head>
+
+<body>
+<div class="container">
+  <div class="card">
+
+    <div class="logo">
+      <img src="icon/icon_doan_truong_cdct.jpg" alt="Logo Đoàn trường">
+    </div>
+
+    <h1>HỆ THỐNG TRA CỨU THÔNG TIN<br>CỘNG ĐIỂM RÈN LUYỆN HOẠT ĐỘNG CẤP TRƯỜNG</h1>
+
+    <p class="subtitle">Vui lòng nhập mã số sinh viên (MSSV) và nhấn tra cứu
+    <br><br>Đây là điểm cộng từ các hoạt động cấp trường, dùng để tham khảo khi tự đánh giá điểm rèn luyện.</p>
+
+    <div class="search-box">
+      <input type="text" id="keyword" placeholder="Nhập MSSV..." autocomplete="off">
+      <button id="searchBtn" onclick="searchData()">Tra cứu</button>
+    </div>
+
+    <div id="resultBox">
+      <div class="empty">
+        Dữ liệu sẽ được cập nhật theo từng học kỳ<br><br>
+        Hệ thống đang trong quá trình phát triển<br><br>
+        Nếu có sai sót về thông tin vui lòng liên hệ Văn phòng Đoàn TN - Hội SV Trường Cao đẳng Cần Thơ
+      </div>
+    </div>
+
+    <div class="footer">
+      © 2026 Hệ thống tra cứu thông tin cộng điểm rèn luyện hoạt động cấp trường
+    </div>
+  </div>
+</div>
+
+<!-- Popup chi tiết hoạt động -->
+<div class="modal" id="detailModal" onclick="if(event.target===this) closeModal()">
+  <div class="modal-box">
+    <div class="modal-head">
+      <div>
+        <h3 id="modalTitle">Chi tiết hoạt động</h3>
+        <div class="sub" id="modalSub"></div>
+      </div>
+      <button class="modal-close" onclick="closeModal()" aria-label="Đóng">✕</button>
+    </div>
+    <div class="modal-body" id="modalBody"></div>
+  </div>
+</div>
+
+<script>
+// ===== DÁN LINK WEB APP APPS SCRIPT (bản triển khai mới) VÀO ĐÂY =====
+const API_URL = "https://script.google.com/macros/s/AKfycbyIXeai51rdtEXr1IaN5Phhk1uEEZdw2m0rwSTpzZ1UY5qYigyJKBm1B6yILwI-wF4JRg/exec";
+const TIMEOUT_MS = 25000;
+
+let lastResult = null;   // giữ dữ liệu để mở popup chi tiết
+
+function esc(v){
+  return String(v == null ? "" : v)
+    .replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")
+    .replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+}
+
+function fmt(n){
+  return (Math.round(n * 100) / 100).toLocaleString("vi-VN");
+}
+
+/* ---------- Gọi API dạng JSONP ---------- */
+function searchData(){
+  const mssv = document.getElementById("keyword").value.trim();
+  const resultBox = document.getElementById("resultBox");
+  const btn = document.getElementById("searchBtn");
+
+  if(!mssv){
+    resultBox.innerHTML = `<div class="error">Vui lòng nhập MSSV.</div>`;
+    return;
+  }
+
+  resultBox.innerHTML = `<div class="loading">Đang tải dữ liệu... Vui lòng đợi trong vài giây</div>`;
+  btn.disabled = true;
+
+  const cbName = "cb_" + Date.now();
+  const script = document.createElement("script");
+  let done = false;
+
+  function cleanup(){
+    done = true;
+    btn.disabled = false;
+    delete window[cbName];
+    script.remove();
+  }
+
+  window[cbName] = function(data){
+    if(done) return;
+    cleanup();
+    renderResult(data);
+  };
+
+  script.onerror = function(){
+    if(done) return;
+    cleanup();
+    resultBox.innerHTML = `<div class="error">Không kết nối được máy chủ. Vui lòng thử lại sau.</div>`;
+  };
+
+  setTimeout(function(){
+    if(done) return;
+    cleanup();
+    resultBox.innerHTML = `<div class="error">Máy chủ phản hồi quá lâu. Vui lòng thử lại.</div>`;
+  }, TIMEOUT_MS);
+
+  script.src = API_URL + "?mssv=" + encodeURIComponent(mssv) + "&callback=" + cbName;
+  document.body.appendChild(script);
+}
+
+/* ---------- Hiển thị kết quả ---------- */
+function scoreCell(score, raw, max, over, hasData){
+  if(over){
+    return `<span class="score over" title="Tổng điểm ghi nhận ${fmt(raw)} vượt mức tối đa ${fmt(max)}">${fmt(score)}</span>
+            <span class="raw-note">(ghi nhận ${fmt(raw)}, vượt mức)</span>`;
+  }
+  if(!hasData) return `<span class="score zero">0</span>`;
+  return `<span class="score">${fmt(score)}</span>`;
+}
+
+function renderResult(data){
+  const resultBox = document.getElementById("resultBox");
+  lastResult = null;
+
+  if(!data || !data.ok){
+    resultBox.innerHTML = `<div class="error">${esc((data && data.message) || "Không tìm thấy dữ liệu.")}</div>`;
+    return;
+  }
+
+  lastResult = data;
+  const st = data.student;
+
+  let html = `
+    <div class="student-info">
+      <div><div class="label">MSSV</div><div class="value">${esc(st.mssv)}</div></div>
+      <div><div class="label">Họ và tên</div><div class="value">${esc(st.hoten)}</div></div>
+      <div><div class="label">Lớp</div><div class="value">${esc(st.lop)}</div></div>
+    </div>
+
+    <div class="table-wrapper">
+    <table class="result-table">
+      <thead>
+        <tr>
+          <th style="width:60px">Mục</th>
+          <th>Nội dung</th>
+          <th style="width:95px">Mức tối đa</th>
+          <th style="width:110px">Điểm</th>
+          <th style="width:125px">Chi tiết hoạt động</th>
+        </tr>
+      </thead>
+      <tbody>`;
+
+  data.sections.forEach((sec, si) => {
+    html += `
+      <tr class="row-section">
+        <td class="c">${esc(sec.id)}</td>
+        <td>${esc(sec.title)}</td>
+        <td class="c">0 - ${sec.max} điểm</td>
+        <td class="c">${scoreCell(sec.score, sec.raw, sec.max, sec.over, sec.raw !== 0)}</td>
+        <td></td>
+      </tr>`;
+
+    sec.items.forEach((it, ii) => {
+      if(it.group){
+        html += `
+          <tr class="row-group">
+            <td class="c">${esc(it.code)}</td>
+            <td colspan="4">${esc(it.title)}</td>
+          </tr>`;
+        return;
+      }
+
+      const has = it.details.length > 0;
+      html += `
+        <tr>
+          <td class="c">${esc(it.code)}</td>
+          <td class="nd">${esc(it.title)}</td>
+          <td class="c">+ ${it.max} điểm</td>
+          <td class="c">${scoreCell(it.score, it.raw, it.max, it.over, has)}</td>
+          <td class="c">
+            ${has
+              ? `<button class="btn-detail" onclick="showDetail(${si},${ii})">Xem chi tiết (${it.details.length})</button>`
+              : `<span style="color:#94a3b8">—</span>`}
+          </td>
+        </tr>`;
+    });
+
+    html += `
+      <tr class="row-note">
+        <td></td>
+        <td colspan="4">${esc(sec.note)}</td>
+      </tr>`;
+  });
+
+  html += `
+      <tr class="row-total">
+        <td></td>
+        <td>TỔNG ĐIỂM HOẠT ĐỘNG CẤP TRƯỜNG (các mục I, II, III, IV)</td>
+        <td class="c">${data.max} điểm</td>
+        <td class="c">${fmt(data.total)}</td>
+        <td></td>
+      </tr>
+      </tbody>
+    </table>
+    </div>
+
+    <div class="legend">
+      Điểm được tính không vượt quá mức tối đa của từng tiêu chí và từng mục.
+      Điểm <span class="red">màu đỏ</span> là tiêu chí/mục có tổng điểm ghi nhận vượt mức tối đa (đã được giới hạn).<br>
+      Đây là điểm cộng từ các hoạt động cấp trường, dùng để tham khảo khi tự đánh giá điểm rèn luyện.
+    </div>`;
+
+  if(data.unmatched && data.unmatched.length){
+    html += `<div class="unmatched"><b>Hoạt động chưa xác định được mục điểm</b> (vui lòng liên hệ Văn phòng Đoàn để kiểm tra):<br>`;
+    data.unmatched.forEach(u => {
+      html += `• ${esc(u.noidung)} — ${fmt(u.diem)} điểm${u.muc ? ` (mục ghi: ${esc(u.muc)})` : ""}<br>`;
+    });
+    html += `</div>`;
+  }
+
+  resultBox.innerHTML = html;
+}
+
+/* ---------- Popup chi tiết ---------- */
+function showDetail(si, ii){
+  if(!lastResult) return;
+  const sec = lastResult.sections[si];
+  const it = sec.items[ii];
+
+  document.getElementById("modalTitle").textContent = `Chi tiết hoạt động – Mục ${it.code}.${sec.id}`;
+  document.getElementById("modalSub").textContent = it.title.split("\n")[0];
+
+  let html = `
+    <table class="result-table">
+      <thead>
+        <tr>
+          <th style="width:60px">STT</th>
+          <th>Nội dung hoạt động</th>
+          <th style="width:80px">Điểm</th>
+        </tr>
+      </thead>
+      <tbody>`;
+
+  it.details.forEach((d, i) => {
+    html += `
+      <tr>
+        <td class="c">${i + 1}</td>
+        <td>${esc(d.noidung)}${d.chuyenTu
+          ? `<span class="hd">Chuyển từ mục ${esc(d.chuyenTu)} (ghi nhận ${fmt(d.diemGoc)} điểm, tính ${fmt(d.diem)} điểm)</span>`
+          : ""}</td>
+        <td class="c">${fmt(d.diem)}</td>
+      </tr>`;
+  });
+
+  html += `</tbody></table>
+    <div class="modal-sum">
+      Tổng điểm ghi nhận: ${fmt(it.raw)} / tối đa ${it.max}<br>
+      Điểm được tính: <span style="color:${it.over ? "#dc2626" : "#166534"}">${fmt(it.score)}</span>
+    </div>`;
+
+  document.getElementById("modalBody").innerHTML = html;
+  document.getElementById("detailModal").classList.add("show");
+}
+
+function closeModal(){
+  document.getElementById("detailModal").classList.remove("show");
+}
+
+document.addEventListener("keydown", e => { if(e.key === "Escape") closeModal(); });
+
+document.getElementById("keyword").addEventListener("keypress", function(e){
+  if(e.key === "Enter") searchData();
+});
+</script>
+</body>
+</html>
