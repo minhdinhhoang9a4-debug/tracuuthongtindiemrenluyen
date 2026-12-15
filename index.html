@@ -137,7 +137,8 @@ button:disabled{background:#94a3b8;cursor:not-allowed;}
   display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;
   margin-bottom:12px;
 }
-.list-head h3{color:#1e3a8a;font-size:18px;}
+.list-head h3{color:#1e3a8a;font-size:18px;line-height:1.5;}
+.list-head .list-sub{font-weight:normal;color:#475569;font-size:16px;}
 .list-head input{
   padding:10px 12px;border:2px solid #cbd5e1;border-radius:10px;font-size:14px;min-width:240px;
 }
@@ -363,14 +364,15 @@ function renderClassList(){
 
   resultBox.innerHTML = `
     <div class="list-head">
-      <h3>Lớp ${esc(d.lop)} – ${d.students.length} sinh viên</h3>
-      <input type="text" id="studentFilter" placeholder="Lọc theo họ tên..." oninput="filterStudents()">
+      <h3>Lớp ${esc(d.lop)} – ${d.students.length} sinh viên <span class="list-sub">được ghi nhận trong các hoạt động, phong trào của Đoàn - Hội trường</span></h3>
+      <input type="text" id="studentFilter" placeholder="Lọc theo họ tên hoặc MSSV..." oninput="filterStudents()">
     </div>
     <div class="table-wrapper">
       <table class="result-table">
         <thead>
           <tr>
             <th style="width:60px">STT</th>
+            <th style="width:130px">MSSV</th>
             <th>Họ và tên</th>
             <th>Lớp</th>
             <th style="width:230px">Gợi ý đánh giá</th>
@@ -393,11 +395,12 @@ function filterStudents(){
   let stt = 0;
 
   const rows = classData.students.map((s, i) => {
-    if(q && !noTone(s.hoten).includes(q)) return "";
+    if(q && !noTone(s.hoten).includes(q) && !noTone(s.mssv).includes(q)) return "";
     stt++;
     return `
       <tr>
         <td class="c">${stt}</td>
+        <td class="c">${s.mssv ? esc(s.mssv) : `<span style="color:#94a3b8">Chưa cập nhật</span>`}</td>
         <td>${esc(s.hoten)}</td>
         <td>${esc(s.lop)}</td>
         <td class="c">
@@ -407,7 +410,7 @@ function filterStudents(){
   }).join("");
 
   document.getElementById("studentRows").innerHTML =
-    rows || `<tr><td colspan="4" class="c" style="color:#64748b">Không có sinh viên phù hợp</td></tr>`;
+    rows || `<tr><td colspan="5" class="c" style="color:#64748b">Không có sinh viên phù hợp</td></tr>`;
 }
 
 function viewStudent(i){
