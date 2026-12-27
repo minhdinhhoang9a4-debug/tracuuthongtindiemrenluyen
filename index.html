@@ -122,7 +122,7 @@ button:disabled{background:#94a3b8;cursor:not-allowed;}
 .modal-sum{margin-top:12px;text-align:right;font-weight:bold;color:#1e3a8a;line-height:1.6;}
 
 /* Tab chọn kiểu tra cứu */
-.tabs{display:flex;gap:8px;justify-content:center;margin:20px 0;}
+.tabs{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:20px 0;}
 .tab{background:#e2e8f0;color:#334155;padding:10px 20px;font-size:15px;}
 .tab:hover{background:#cbd5e1;}
 .tab.active{background:#2563eb;color:#fff;}
@@ -172,6 +172,7 @@ button:disabled{background:#94a3b8;cursor:not-allowed;}
     <div class="tabs">
       <button class="tab active" id="tabMssv" onclick="switchTab('mssv')">Tra cứu theo MSSV</button>
       <button class="tab" id="tabClass" onclick="switchTab('class')">Tra cứu theo lớp</button>
+      <button class="tab" id="tabActivity" onclick="switchTab('activity')">Tra cứu theo hoạt động</button>
     </div>
 
     <!-- Tra cứu theo MSSV -->
@@ -193,6 +194,18 @@ button:disabled{background:#94a3b8;cursor:not-allowed;}
           <option value="">-- Đang tải danh sách lớp... --</option>
         </select>
         <button id="classBtn" onclick="loadClass()">Xem danh sách</button>
+      </div>
+    </div>
+
+    <!-- Tra cứu theo hoạt động -->
+    <div id="panelActivity" style="display:none">
+      <p class="subtitle">Chọn hoạt động để xem danh sách sinh viên tham gia và điểm được ghi nhận</p>
+      <p class="note">Đây là điểm cộng từ các hoạt động cấp trường, dùng để tham khảo khi tự đánh giá điểm rèn luyện.</p>
+      <div class="search-box">
+        <select id="activitySelect" onchange="loadActivity()">
+          <option value="">-- Đang tải danh sách hoạt động... --</option>
+        </select>
+        <button id="activityBtn" onclick="loadActivity()">Xem danh sách</button>
       </div>
     </div>
 
@@ -220,7 +233,7 @@ button:disabled{background:#94a3b8;cursor:not-allowed;}
 
 <script>
 // ===== DÁN LINK WEB APP APPS SCRIPT (bản triển khai mới) VÀO ĐÂY =====
-const API_URL = "https://script.google.com/macros/s/AKfycbwyRwA2byno8l8UaKafGhY9-9YOOUHrnHu8o4t0UlkqVdBoBm8LJ0OWIgjLlYHBNTpghg/exec";
+const API_URL = "https://script.google.com/macros/s/AKfycbyTXSKTCoaWQ38JQByUD5ftdD2DVAj11q14CzNeGwnfRHF_SYD_5Enkqof7YAj7U2_wqQ/exec";
 const TIMEOUT_MS = 25000;
 
 let lastResult = null;   // giữ dữ liệu để mở popup chi tiết
@@ -247,6 +260,8 @@ const LOADING_HTML =`<div class="loading">Đang tải dữ liệu... Vui lòng �
 
 let classData = null;        // danh sách sinh viên của lớp đang xem
 let classesLoaded = false;
+let activityData = null;     // danh sách sinh viên của hoạt động đang xem
+let activitiesLoaded = false;
 let currentTab = "mssv";
 
 /* ---------- Gọi API dạng JSONP (dùng chung) ---------- */
@@ -297,8 +312,10 @@ function switchTab(tab){
   currentTab = tab;
   document.getElementById("tabMssv").classList.toggle("active", tab === "mssv");
   document.getElementById("tabClass").classList.toggle("active", tab === "class");
+  document.getElementById("tabActivity").classList.toggle("active", tab === "activity");
   document.getElementById("panelMssv").style.display = tab === "mssv" ? "" : "none";
   document.getElementById("panelClass").style.display = tab === "class" ? "" : "none";
+  document.getElementById("panelActivity").style.display = tab === "activity" ? "" : "none";
 
   const resultBox = document.getElementById("resultBox");
   resultBox.innerHTML = EMPTY_HTML;
@@ -306,6 +323,11 @@ function switchTab(tab){
   if(tab === "class"){
     if(!classesLoaded) loadClassList();
     else if(classData) renderClassList();
+  }
+
+  if(tab === "activity"){
+    if(!activitiesLoaded) loadActivityList();
+    else if(activityData) renderActivityList();
   }
 }
 
@@ -320,7 +342,7 @@ function searchData(){
   }
 
   resultBox.innerHTML = LOADING_HTML;
-  callApi({ mssv: mssv }, data => renderResult(data, false), document.getElementById("searchBtn"));
+  callApi({ mssv: mssv }, data => renderResult(data, null), document.getElementById("searchBtn"));
 }
 
 /* ---------- Tra cứu theo lớp ---------- */
@@ -418,14 +440,113 @@ function viewStudent(i){
   const resultBox = document.getElementById("resultBox");
   resultBox.innerHTML = LOADING_HTML;
   window.scrollTo({ top: resultBox.offsetTop - 20, behavior: "smooth" });
-  callApi({ key: s.key }, data => renderResult(data, true));
+  callApi({ key: s.key }, data => renderResult(data, "class"));
+}
+
+/* ---------- Tra cứu theo hoạt động ---------- */
+function loadActivityList(){
+  const select = document.getElementById("activitySelect");
+  callApi({ action: "activities" }, data => {
+    if(!data || !data.ok){
+      select.innerHTML = `<option value="">-- Không tải được danh sách hoạt động --</option>`;
+      return;
+    }
+    activitiesLoaded = true;
+    select.innerHTML = `<option value="">-- Chọn hoạt động --</option>` +
+      data.activities.map(a => `<option value="${esc(a.name)}">${esc(a.name)}</option>`).join("");
+  }, document.getElementById("activityBtn"));
+}
+
+function loadActivity(){
+  const name = document.getElementById("activitySelect").value;
+  const resultBox = document.getElementById("resultBox");
+
+  if(!name){
+    resultBox.innerHTML = `<div class="error">Vui lòng chọn hoạt động.</div>`;
+    return;
+  }
+
+  resultBox.innerHTML = LOADING_HTML;
+  callApi({ action: "activity", name: name }, data => {
+    if(!data || !data.ok){
+      activityData = null;
+      resultBox.innerHTML = `<div class="error">${esc((data && data.message) || "Không tìm thấy dữ liệu.")}</div>`;
+      return;
+    }
+    activityData = data;
+    renderActivityList();
+  }, document.getElementById("activityBtn"));
+}
+
+function renderActivityList(){
+  const d = activityData;
+  document.getElementById("resultBox").innerHTML = `
+    <div class="list-head">
+      <h3>${esc(d.name)} – ${d.studentCount} sinh viên <span class="list-sub">được ghi nhận tham gia hoạt động</span></h3>
+      <input type="text" id="participantFilter" placeholder="Lọc theo họ tên, MSSV hoặc lớp..." oninput="filterParticipants()">
+    </div>
+    <div class="table-wrapper">
+      <table class="result-table">
+        <thead>
+          <tr>
+            <th style="width:55px">STT</th>
+            <th style="width:120px">MSSV</th>
+            <th>Họ và tên</th>
+            <th>Lớp</th>
+            <th>Nội dung</th>
+            <th style="width:70px">Mục</th>
+            <th style="width:65px">Điểm</th>
+            <th style="width:210px">Gợi ý đánh giá</th>
+          </tr>
+        </thead>
+        <tbody id="participantRows"></tbody>
+      </table>
+    </div>`;
+  filterParticipants();
+}
+
+function filterParticipants(){
+  const input = document.getElementById("participantFilter");
+  const q = input ? noTone(input.value.trim()) : "";
+  let stt = 0;
+
+  const rows = activityData.participants.map((p, i) => {
+    if(q && !noTone(p.hoten + " " + p.mssv + " " + p.lop).includes(q)) return "";
+    stt++;
+    return `
+      <tr>
+        <td class="c">${stt}</td>
+        <td class="c">${p.mssv ? esc(p.mssv) : `<span style="color:#94a3b8">Chưa cập nhật</span>`}</td>
+        <td>${esc(p.hoten)}</td>
+        <td>${esc(p.lop)}</td>
+        <td>${esc(p.noidung)}</td>
+        <td class="c">${esc(p.muc)}</td>
+        <td class="c">${fmt(p.diem)}</td>
+        <td class="c">
+          <button class="btn-detail" onclick="viewParticipant(${i})">Xem gợi ý đánh giá rèn luyện</button>
+        </td>
+      </tr>`;
+  }).join("");
+
+  document.getElementById("participantRows").innerHTML =
+    rows || `<tr><td colspan="8" class="c" style="color:#64748b">Không có sinh viên phù hợp</td></tr>`;
+}
+
+function viewParticipant(i){
+  const p = activityData.participants[i];
+  const resultBox = document.getElementById("resultBox");
+  resultBox.innerHTML = LOADING_HTML;
+  window.scrollTo({ top: resultBox.offsetTop - 20, behavior: "smooth" });
+  callApi({ key: p.key }, data => renderResult(data, "activity"));
 }
 
 /* ---------- Hiển thị kết quả ---------- */
-function backButton(fromClass){
-  return fromClass
-    ? `<button class="btn-back" onclick="renderClassList()">← Quay lại danh sách lớp</button>`
-    : "";
+function backButton(back){
+  if(back === "class")
+    return `<button class="btn-back" onclick="renderClassList()">← Quay lại danh sách lớp</button>`;
+  if(back === "activity")
+    return `<button class="btn-back" onclick="renderActivityList()">← Quay lại danh sách hoạt động</button>`;
+  return "";
 }
 
 function scoreCell(score, raw, max, over, hasData){
@@ -437,12 +558,12 @@ function scoreCell(score, raw, max, over, hasData){
   return `<span class="score">${fmt(score)}</span>`;
 }
 
-function renderResult(data, fromClass){
+function renderResult(data, back){
   const resultBox = document.getElementById("resultBox");
   lastResult = null;
 
   if(!data || !data.ok){
-    resultBox.innerHTML = backButton(fromClass) +
+    resultBox.innerHTML = backButton(back) +
       `<div class="error">${esc((data && data.message) || "Không tìm thấy dữ liệu.")}</div>`;
     return;
   }
@@ -450,7 +571,7 @@ function renderResult(data, fromClass){
   lastResult = data;
   const st = data.student;
 
-  let html = backButton(fromClass) + `
+  let html = backButton(back) + `
     <div class="student-info">
       <div><div class="label">MSSV</div><div class="value">${st.mssv ? esc(st.mssv) : `<span style="color:#94a3b8;font-weight:normal">Chưa cập nhật</span>`}</div></div>
       <div><div class="label">Họ và tên</div><div class="value">${esc(st.hoten)}</div></div>
